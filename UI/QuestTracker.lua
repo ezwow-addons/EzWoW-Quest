@@ -647,6 +647,11 @@ function ObjectiveTrackerController.placeQuestOverlay(line)
     local viewTop, viewBottom = scrollFrame:GetTop(), scrollFrame:GetBottom()
     if not (left and right and top and bottom and viewTop and viewBottom) then return false end
     if line.badgeBtn and line.badgeBtn:IsShown() then left = left + 15 end
+    -- (only over the part of the line that takes the mouse: see fitLineHit)
+    if line.GetHitRectInsets then
+        local _, insetRight = line:GetHitRectInsets()
+        right = right - (insetRight or 0)
+    end
     top, bottom = math.min(top, viewTop), math.max(bottom, viewBottom)
     if top <= bottom or right <= left then return false end
     local ratio = line:GetEffectiveScale() / overlay:GetEffectiveScale()
@@ -1660,6 +1665,40 @@ function ObjectiveTrackerController.attachResizeHandlers(handle, mode)
     end)
 end
 
+-- The mouse follows what is drawn (2026-12-03): see-through, the window's
+-- background, frame, scroll bar and bottom resize strip are not drawn, so they
+-- take no mouse (clicks, hover and the wheel go to what is behind them, the game
+-- world); the text lines still do. Called out of combat, or while the tracker is
+-- not protected (UpdateQuestTracker returns before this otherwise).
+function ObjectiveTrackerController.applyMouseFollowsLook(solid)
+    solid = solid and true or false
+    local function set(f, wheel)
+        if not f then return end
+        f:EnableMouse(solid)
+        if wheel then f:EnableMouseWheel(solid) end
+    end
+    set(trackerFrame, true)
+    set(bodyFrame, true)
+    set(scrollBar, true)
+    set(scrollThumb, true)
+    set(resizeBarBottom, false)
+    if scrollFrame then scrollFrame:EnableMouseWheel(solid) end
+end
+
+-- See-through, a line takes the mouse over its text only (the rest of the row is
+-- not drawn). textLeft: where the text starts in the line.
+function ObjectiveTrackerController.fitLineHit(line, textLeft, solid)
+    if not (line and line.SetHitRectInsets and line.text) then return end
+    local right = 0
+    if not solid then
+        local textWidth = line.text:GetStringWidth() or 0
+        local boxWidth = line.text:GetWidth() or 0
+        if boxWidth > 0 and textWidth > boxWidth then textWidth = boxWidth end
+        right = math.max(0, math.floor((line:GetWidth() or 0) - (textLeft + textWidth + 4)))
+    end
+    line:SetHitRectInsets(0, right, 0, 0)
+end
+
 function ObjectiveTrackerController.prepareTrackerFrame()
     if trackerFrame then return trackerFrame end
 
@@ -1677,6 +1716,8 @@ function ObjectiveTrackerController.prepareTrackerFrame()
     trackerFrame:SetScript("OnDragStop", ObjectiveTrackerController.stopTrackerDrag)
     trackerFrame:EnableMouseWheel(true)
     trackerFrame:SetScript("OnMouseWheel", ObjectiveTrackerController.onTrackerMouseWheel)
+    -- the quest overlay is not a child of the tracker: it goes when the tracker goes
+    trackerFrame:HookScript("OnHide", function() ObjectiveTrackerController.hideQuestOverlay() end)
 
     headerBtn = CreateFrame("Button", "EzWoWQuest_TrackerHeader", trackerFrame, BackdropTemplateMixin and "BackdropTemplate" or nil)
     headerBtn:SetPoint("TOPLEFT", trackerFrame, "TOPLEFT", 0, 0)
@@ -1988,6 +2029,7 @@ function ns:UpdateQuestTracker()
     if headerBtn.accentLine then headerBtn.accentLine:SetShown(solid) end
     -- the scroll thumb too: only the quest text stays (the wheel still scrolls)
     if scrollThumb then scrollThumb:SetAlpha(solid and 1 or 0) end
+    ObjectiveTrackerController.applyMouseFollowsLook(solid)
     if scrollBar and scrollBar.SetBackdropColor then
         if solid then
             scrollBar:SetBackdropColor(0.05, 0.07, 0.09, 0.85)
@@ -2001,6 +2043,7 @@ function ns:UpdateQuestTracker()
     if not expanded then
         ObjectiveTrackerController.dismissUnusedPools(0, 0)
         bodyFrame:Hide()
+        ObjectiveTrackerController.hideQuestOverlay()
         trackerFrame:SetSize(userWidth, HEADER_HEIGHT)
         return
     end
@@ -2056,6 +2099,7 @@ function ns:UpdateQuestTracker()
         emptyLine.text:SetText(self:L("TRACKER_EMPTY"))
         local headerBar = math.max(14, (emptyLine.text:GetStringHeight() or 12) + 2)
         emptyLine:SetSize(innerWidth - 8, headerBar)
+        ObjectiveTrackerController.fitLineHit(emptyLine, 2, solid)
         emptyLine:SetScript("OnClick", nil)
         yOffset = yOffset - headerBar - 4
     else
@@ -2079,6 +2123,7 @@ function ns:UpdateQuestTracker()
                 zLine.text:SetText(zDisplay)
                 local zhVal = math.max(15, (zLine.text:GetStringHeight() or 13) + 2)
                 zLine:SetSize(innerWidth - 8, zhVal)
+                ObjectiveTrackerController.fitLineHit(zLine, 0, solid)
                 zLine:SetScript("OnClick", function(_, button)
                     if ObjectiveTrackerController.handleQuickResetClick(button) then return end
                     if button == "LeftButton" then
@@ -2143,6 +2188,7 @@ function ns:UpdateQuestTracker()
 
                     local qhVal = math.max(15, (qLine.text:GetStringHeight() or 13) + 2)
                     qLine:SetSize(math.max(90, innerWidth - 8 - itemIndent), qhVal)
+                    ObjectiveTrackerController.fitLineHit(qLine, 15, solid)
 
                     local function onQuestOrObjClick(_, button)
                         if ObjectiveTrackerController.handleQuickResetClick(button) then return end
@@ -2191,6 +2237,7 @@ function ns:UpdateQuestTracker()
                             cLine.text:SetText("|cff40ff59• " .. self:L("TRACKER_QUEST_COMPLETE") .. "|r")
                             local chVal = math.max(14, (cLine.text:GetStringHeight() or 12) + 1)
                             cLine:SetSize(objTextWidth, chVal)
+                            ObjectiveTrackerController.fitLineHit(cLine, 0, solid)
                             cLine:SetScript("OnClick", onQuestOrObjClick)
                             yOffset = yOffset - chVal - 1
                         elseif priorityQueue.isComplete == -1 then
@@ -2207,6 +2254,7 @@ function ns:UpdateQuestTracker()
                             fLine.text:SetText("|cffff5555• " .. self:L("TRACKER_QUEST_FAILED") .. "|r")
                             local fhVal = math.max(14, (fLine.text:GetStringHeight() or 12) + 1)
                             fLine:SetSize(objTextWidth, fhVal)
+                            ObjectiveTrackerController.fitLineHit(fLine, 0, solid)
                             fLine:SetScript("OnClick", onQuestOrObjClick)
                             yOffset = yOffset - fhVal - 1
                         else
@@ -2228,6 +2276,7 @@ function ns:UpdateQuestTracker()
 
                                 local ohVal = math.max(14, (oLine.text:GetStringHeight() or 12) + 1)
                                 oLine:SetSize(objTextWidth, ohVal)
+                                ObjectiveTrackerController.fitLineHit(oLine, 0, solid)
                                 oLine:SetScript("OnClick", onQuestOrObjClick)
                                 yOffset = yOffset - ohVal - 1
                             end

@@ -1608,7 +1608,8 @@ end
 -- { { text, r, g, b }, ... } for one NPC ID
 -- nowOnly: only quests that can surely be taken now (map marks)
 -- kind: "object" for a quest object (the ID is then an object ID), else an NPC
-function QuestLogPins.npcQuestLines(npcId, me, nowOnly, kind)
+-- uncapped: every line (no "…외 N개" row; QuestLogPins.capQuestLines after merging)
+function QuestLogPins.npcQuestLines(npcId, me, nowOnly, kind, uncapped)
     buildNpcQuests()
     me = me or playerInfo()
     local isNpc = kind ~= "object"
@@ -1677,17 +1678,9 @@ function QuestLogPins.npcQuestLines(npcId, me, nowOnly, kind)
             end
         end
     end
-    table.sort(found, function(a, b)
-        if a.order ~= b.order then return a.order < b.order end
-        if a.level ~= b.level then return a.level < b.level end
-        return a.text < b.text
-    end)
-    if #found > MAX_NPC_LINES then
-        local more = #found - (MAX_NPC_LINES - 1)
-        for i = #found, MAX_NPC_LINES, -1 do found[i] = nil end
-        found[#found + 1] = { text = string.format(ns:L("NPC_TT_MORE"), more), r = 0.6, g = 0.6, b = 0.6 }
-    end
-    return found
+    QuestLogPins.sortQuestLines(found)
+    if uncapped then return found end
+    return QuestLogPins.capQuestLines(found)
 end
 
 -- One tooltip may list several NPCs (a map mark over neighbours, the
@@ -1725,6 +1718,41 @@ function QuestLogPins.pruneQuestLines(blocks)
         blocks[i] = kept
     end
     return blocks
+end
+
+function QuestLogPins.sortQuestLines(lines)
+    table.sort(lines, function(a, b)
+        if (a.order or 9) ~= (b.order or 9) then return (a.order or 9) < (b.order or 9) end
+        if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
+        return a.text < b.text
+    end)
+    return lines
+end
+
+-- The lines of several NPCs of one name (one NPC under several IDs, its copies at one spot) as one list:
+-- a line once, in the usual order. 2026-12-01 dev check: a map mark over two "은빛 여명회 의무병" listed
+-- the name and "…외 5개" twice and ran off the screen.
+function QuestLogPins.mergeQuestLines(lists)
+    local merged, seen = {}, {}
+    for _, lines in ipairs(lists) do
+        for _, l in ipairs(lines) do
+            if not seen[l.text] then
+                seen[l.text] = true
+                merged[#merged + 1] = l
+            end
+        end
+    end
+    return QuestLogPins.sortQuestLines(merged)
+end
+
+-- at most MAX_NPC_LINES rows: the rest as one grey "…외 N개" row
+function QuestLogPins.capQuestLines(lines)
+    if #lines > MAX_NPC_LINES then
+        local more = #lines - (MAX_NPC_LINES - 1)
+        for i = #lines, MAX_NPC_LINES, -1 do lines[i] = nil end
+        lines[#lines + 1] = { text = string.format(ns:L("NPC_TT_MORE"), more), r = 0.6, g = 0.6, b = 0.6 }
+    end
+    return lines
 end
 
 -- For the developer's check in EzWoW-DataDumper (that addon is on this PC
@@ -2159,13 +2187,22 @@ local function obtainGiverPin(index)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         local me = playerInfo()
         local first = true
-        local blocks = {}
-        for i, giver in ipairs(group.givers) do blocks[i] = QuestLogPins.npcQuestLines(giver.id, me, true, giver.kind) end
+        -- givers of one name are one block (one NPC under several IDs)
+        local names, blocks, byName = {}, {}, {}
+        for _, giver in ipairs(group.givers) do
+            local name = partnerName(giver.kind, giver.id)
+            local i = byName[name]
+            if not i then
+                i = #names + 1
+                byName[name], names[i], blocks[i] = i, name, {}
+            end
+            blocks[i][#blocks[i] + 1] = QuestLogPins.npcQuestLines(giver.id, me, true, giver.kind, true)
+        end
+        for i, lists in ipairs(blocks) do blocks[i] = QuestLogPins.mergeQuestLines(lists) end
         QuestLogPins.pruneQuestLines(blocks)
-        for i, giver in ipairs(group.givers) do
-            local lines = blocks[i]
+        for i, name in ipairs(names) do
+            local lines = QuestLogPins.capQuestLines(blocks[i])
             if #lines > 0 then
-                local name = partnerName(giver.kind, giver.id)
                 if first then GameTooltip:SetText(name, unpack(Theme.accent)) else GameTooltip:AddLine(name, unpack(Theme.accent)) end
                 first = false
                 for _, l in ipairs(lines) do GameTooltip:AddLine(l.text, l.r, l.g, l.b) end
@@ -2314,12 +2351,9 @@ local function minimapQuests(tooltip)
                 local ids = key and byName[key]
                 if ids and not seen[key] then
                     seen[key] = true
-                    local lines, done = {}, {}
-                    for id in pairs(ids) do
-                        for _, l in ipairs(QuestLogPins.npcQuestLines(id, me)) do
-                            if not done[l.text] then done[l.text] = true; lines[#lines + 1] = l end
-                        end
-                    end
+                    local lists = {}
+                    for id in pairs(ids) do lists[#lists + 1] = QuestLogPins.npcQuestLines(id, me, nil, nil, true) end
+                    local lines = QuestLogPins.mergeQuestLines(lists)
                     if #lines > 0 then blocks[#blocks + 1] = { name = part, lines = lines } end
                 end
             end
@@ -2331,7 +2365,7 @@ local function minimapQuests(tooltip)
     QuestLogPins.pruneQuestLines(lists)
     local any = false
     for i, block in ipairs(blocks) do
-        block.lines = lists[i]
+        block.lines = QuestLogPins.capQuestLines(lists[i])
         if #block.lines > 0 then any = true end
     end
     if not any then return end

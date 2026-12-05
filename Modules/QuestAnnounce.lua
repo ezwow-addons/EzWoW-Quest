@@ -11,8 +11,18 @@
 -- never in a raid.
 -- Lines that can't be sent right now (chat locked in combat) wait and go out
 -- once chat is allowed again; repeats of the same line are dropped.
+-- A loading screen (entering a dungeon, a portal) is no progress (2026-12-04
+-- user screenshots: every finished quest was sent as "objectives done" after
+-- each loading screen; while the client loads the quest data again it reads a
+-- quest as not done, with no objectives):
+--   * after a loading screen (also the login) reads are only noted until the
+--     quest log has been quiet for 2 s (at most 20 s); the first read after
+--     that is the new base, nothing is sent for it
+--   * a read with no objectives for a quest that had some, or with every
+--     count back at 0 (not done), is no read: the last good one stays
+--   * "objectives done" only for a quest seen with an objective still open
 local ADDON_NAME, ns = ...
-local type, ipairs, pairs, pcall, tonumber, tostring = type, ipairs, pairs, pcall, tonumber, tostring
+local type, ipairs, pairs, pcall, tonumber, tostring, next = type, ipairs, pairs, pcall, tonumber, tostring, next
 
 local QuestAnnounce = {}
 ns.QuestAnnounce = QuestAnnounce
@@ -35,6 +45,12 @@ end
 local known = {}
 local primed = false
 local acceptedNow = {}   -- questIDs accepted since the last comparison
+local QUIET, QUIET_MAX = 2, 20
+local quietUntil, quietEnd = 0, 0   -- nothing is sent before quietUntil (a loading screen)
+
+local function settling()
+    return GetTime() < quietUntil
+end
 
 local function questTitle(questID)
     local title
@@ -142,19 +158,44 @@ end
 -----------------------------------------------------------------------------
 -- Comparing the log with what was seen before
 -----------------------------------------------------------------------------
-local function snapshot(questID)
-    return { title = questTitle(questID), done = questDone(questID), objectives = readObjectives(questID) }
+-- (base: read outside a loading screen's settling time; only a base is compared with)
+local function snapshot(questID, base)
+    return { title = questTitle(questID), done = questDone(questID), objectives = readObjectives(questID), base = base }
+end
+
+-- a read of a quest whose data the client has not (again) yet
+local function unloaded(now, before)
+    if next(now.objectives) == nil then return next(before.objectives) ~= nil end
+    if now.done then return false end
+    local had = false
+    for index, o in pairs(now.objectives) do
+        if o.have > 0 then return false end
+        local b = before.objectives[index]
+        if b and b.have > 0 then had = true end
+    end
+    return had
+end
+
+-- one of the quest's objectives was seen still open
+local function hadOpen(snap)
+    for _, o in pairs(snap.objectives) do
+        if o.need > 0 and o.have < o.need then return true end
+    end
+    return false
 end
 
 local function compare()
     local ids = logQuests()
     local present = {}
-    local announceNow = primed and enabled() and groupChannel() ~= nil
+    local quiet = settling()
+    local announceNow = primed and not quiet and enabled() and groupChannel() ~= nil
     for _, questID in ipairs(ids) do
         present[questID] = true
-        local now = snapshot(questID)
+        local now = snapshot(questID, not quiet)
         local before = known[questID]
-        if before and announceNow then
+        -- (quest data not there yet: the last good read stays)
+        if before and unloaded(now, before) then now = before end
+        if before and before.base and announceNow and now ~= before then
             local title = now.title or before.title or ("#" .. questID)
             for index, o in pairs(now.objectives) do
                 local old = before.objectives[index]
@@ -162,7 +203,7 @@ local function compare()
                     announce(ns:L("QUEST_ANNOUNCE_PROGRESS"):format(title, o.text))
                 end
             end
-            if now.done and not before.done then
+            if now.done and not before.done and hadOpen(before) then
                 announce(ns:L("QUEST_ANNOUNCE_DONE"):format(title))
             end
         elseif not before and announceNow and acceptedNow[questID] then
@@ -171,8 +212,11 @@ local function compare()
         end
         known[questID] = now
     end
-    for questID in pairs(known) do
-        if not present[questID] then known[questID] = nil end
+    -- (a quest log read empty while loading keeps what it had)
+    if not quiet then
+        for questID in pairs(known) do
+            if not present[questID] then known[questID] = nil end
+        end
     end
     acceptedNow = {}
     primed = true
@@ -189,12 +233,39 @@ local function queueCompare()
     end)
 end
 
+-- when the loading screen's settling time is over: the new base is read
+local rebaseWaiting = false
+local function rebaseLater()
+    if rebaseWaiting then return end
+    rebaseWaiting = true
+    local function check()
+        local left = quietUntil - GetTime()
+        if left > 0 then
+            C_Timer.After(left + 0.05, check)
+            return
+        end
+        rebaseWaiting = false
+        pcall(compare)
+    end
+    C_Timer.After(math.max(0.05, quietUntil - GetTime() + 0.05), check)
+end
+
 local events = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_TURNED_IN",
-    "QUEST_REMOVED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE" }) do
+    "QUEST_REMOVED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE", "PLAYER_LEAVING_WORLD" }) do
     pcall(events.RegisterEvent, events, event)
 end
 events:SetScript("OnEvent", function(_, event, arg1, arg2)
+    local now = GetTime()
+    if event == "PLAYER_LEAVING_WORLD" or event == "PLAYER_ENTERING_WORLD" then
+        -- a loading screen: quiet until the quest log settles
+        quietEnd = now + QUIET_MAX
+        quietUntil = now + QUIET
+        rebaseLater()
+    elseif event == "QUEST_LOG_UPDATE" and now < quietUntil then
+        quietUntil = math.min(quietEnd, now + QUIET)
+    end
+    if event == "PLAYER_LEAVING_WORLD" then return end
     if event == "PLAYER_REGEN_ENABLED" or event == "GROUP_ROSTER_UPDATE" then
         flush()
         return

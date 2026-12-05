@@ -240,6 +240,8 @@ function ns:ShowScaleToast(frameName, scalePct)
             else
                 self:SetAlpha(1)
             end
+            -- the drawn box takes the mouse; nearly faded out, it lets clicks through
+            self:EnableMouse(self.timer > 0.1)
         end)
         toastFrame:Hide()
     end
