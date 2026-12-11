@@ -660,23 +660,44 @@ function QuestLogPins.spotsFor(entry, questID)
     return kept
 end
 
--- Turn-in places from the learned / installed sources (Modules/QuestSources.lua):
--- the spots, and spot key -> NPC or object name.
+-- Turn-in places from the learned / installed sources (Modules/QuestSources.lua).
+-- Only resolve a name when a displayed pin or waypoint asks for it. In particular,
+-- an NPC lookup through the game's tooltip API is too expensive for every off-map entry.
 local function sourceTurnIn(questID)
     local sources = ns.QuestSources
     if not (sources and sources.turnInEntries) then return nil end
     local ok, entries = pcall(sources.turnInEntries, questID)
     if not ok or type(entries) ~= "table" then return nil end
-    local spots, names = {}, {}
-    for _, e in ipairs(entries) do
-        local name = sources.nameOf and sources.nameOf(e)
-        for _, sp in ipairs(e.spawns or {}) do
+    local spots, partnersBySpot = {}, {}
+    for _, entry in ipairs(entries) do
+        for _, sp in ipairs(entry.spawns or {}) do
             spots[#spots + 1] = sp
             local key = spotKey(sp)
-            if key and name then names[key] = name end
+            if key then
+                local partners = partnersBySpot[key]
+                if not partners then partners = {}; partnersBySpot[key] = partners end
+                partners[#partners + 1] = entry
+            end
         end
     end
     if #spots == 0 then return nil end
+    if not sources.nameOf then return spots end
+    local lookedUp = {}
+    local names = setmetatable({}, {
+        __index = function(cache, key)
+            local partners = partnersBySpot[key]
+            if not partners then return nil end
+            for i = #partners, 1, -1 do
+                local entry = partners[i]
+                if lookedUp[entry] == nil then lookedUp[entry] = sources.nameOf(entry) or false end
+                local name = lookedUp[entry]
+                if name then
+                    rawset(cache, key, name)
+                    return name
+                end
+            end
+        end,
+    })
     return spots, names
 end
 
