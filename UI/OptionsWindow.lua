@@ -338,6 +338,13 @@ function ns:CreateSettingsWindow()
     langBtn:SetPoint("LEFT", langLabel, "RIGHT", 12, 0)
     windowFrame.langBtn = langBtn
 
+    local todayBtn = SettingsDialog.buildFlatButton(windowFrame, 148, 22, "", function()
+        windowFrame:Hide()
+        ns.Progress.Open("today")
+    end)
+    todayBtn:SetPoint("TOPRIGHT", windowFrame, "TOPRIGHT", -20, -64)
+    windowFrame.todayBtn = todayBtn
+
     -- click the box, then pick a language from the list
     local langItems = {}
     for index, item in ipairs(self.SUPPORTED_LANGS) do langItems[index] = { value = item.code, text = item.label } end
@@ -491,6 +498,7 @@ function ns:RefreshSettingsUI()
         w.title:SetText(self:L("ADDON_TITLE"))
         w.subtitle:SetText(self:L("ADDON_SUBTITLE"))
         w.langLabel:SetText(self:L("OPT_LANGUAGE"))
+        SettingsDialog.setFittedLabel(w.todayBtn, self:L("PROGRESS_TITLE"))
 
         local langLabel = "Auto"
         for _, item in ipairs(self.SUPPORTED_LANGS) do
@@ -673,7 +681,13 @@ SLASH_EZWOWQUEST2 = "/퀘스트"
 
 SlashCmdList["EZWOWQUEST"] = function(msg)
     local cmd = string.lower(string.gsub(msg or "", "^%s*(.-)%s*$", "%1"))
-    if cmd == "reset" or cmd == "초기화" then
+    local chain = cmd:match("^chain%s+(.+)$") or cmd:match("^연계%s+(.+)$")
+    if cmd == "today" or cmd == "오늘" or cmd == "progress" or cmd == "준비" then
+        ns.Progress.Open()
+    elseif chain or cmd == "chain" or cmd == "연계" then
+        local id = chain and (tonumber(chain) or tonumber(chain:match("|hquest:(%d+)")))
+        ns.Progress.Open("chain", id and id > 0 and id or nil)
+    elseif cmd == "reset" or cmd == "초기화" then
         if ns.ResetQuestTrackerPosition then ns:ResetQuestTrackerPosition(false) end
     elseif cmd == "xp" or cmd == "경험치" then
         if ns.XP and ns.XP.report then ns.XP.report() end

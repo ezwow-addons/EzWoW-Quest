@@ -167,6 +167,8 @@ WoW Forever (`Interface: 16001`) · `/ezq` · `/퀘스트`
 | 명령어 | 설명 |
 |---|---|
 | `/ezq` | 설정창 열기/닫기 |
+| `/ezq 오늘` (`/ezq today`) | 지금 할 일 및 즐겨찾기, 무법항, 다크문, 상인의 호의, 검은아귀 연계, 언더마인화, 공격대 일정·귀속, 검은바위 던전 열쇠와 은빛 여명회 평판. 연계 퀘스트 전체 단계와 확인된 위치를 지도로 보기. 이전 명령 `/ezq 준비`도 사용 가능 |
+| `/ezq chain` 또는 `/ezq 연계` | 퀘스트 일지에서 선택한 퀘스트의 다음 단계 보기 |
 | `/ezq reset` (`/퀘스트 초기화`) | 추적기 위치·크기 초기화 |
 | `/ezq help` (`/퀘스트 도움말`) | 명령어 안내 |
 | `/ezq xp` (`/퀘스트 경험치`) | 경험치 요약을 채팅에 출력 |
@@ -351,6 +353,8 @@ Turn it on in the **Quest automation** section of the settings. Hold **Shift** w
 | Command | Description |
 |---|---|
 | `/ezq` | Open/close settings |
+| `/ezq today` | Open Today’s activities to track quests, prepare for objectives and view rewards. `/ezq progress` also works. |
+| `/ezq chain` | Show the next step for the selected quest |
 | `/ezq reset` | Reset the tracker position and size |
 | `/ezq help` | List the commands |
 | `/ezq xp` | Print the XP summary in chat |

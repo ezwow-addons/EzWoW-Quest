@@ -1238,7 +1238,7 @@ local function rewardItemText(name, texture, count, quality, itemID)
     return icon .. hex .. name .. "|r" .. countText
 end
 
-function ObjectiveTrackerController.questRewards(questID)
+function ObjectiveTrackerController.questRewards(questID, readOnly)
     if not questID then return nil end
     local function get(fn, ...)
         if type(fn) ~= "function" then return nil end
@@ -1249,7 +1249,7 @@ function ObjectiveTrackerController.questRewards(questID)
     local log = C_QuestLog
     local before = log and rewardValue((get(log.GetSelectedQuest)))
     local switched = false
-    if before ~= questID and log and type(log.SetSelectedQuest) == "function" then
+    if not readOnly and before ~= questID and log and type(log.SetSelectedQuest) == "function" then
         switched = pcall(log.SetSelectedQuest, questID)
     end
 
@@ -1263,7 +1263,7 @@ function ObjectiveTrackerController.questRewards(questID)
     end
     local numChoices = tonumber(rewardValue((get(GetNumQuestLogChoices, questID)))) or 0
     for i = 1, numChoices do
-        local name, texture, count, quality, _, itemID = get(GetQuestLogChoiceInfo, i)
+        local name, texture, count, quality, _, itemID = get(GetQuestLogChoiceInfo, i, readOnly and questID or nil)
         rewards.choices[#rewards.choices + 1] = rewardItemText(name, texture, count, quality, itemID)
     end
 
@@ -1272,6 +1272,8 @@ function ObjectiveTrackerController.questRewards(questID)
     end
     return rewards
 end
+
+ns.ReadQuestRewards = ObjectiveTrackerController.questRewards
 
 function ObjectiveTrackerController.addRewardTooltipLines(questData)
     local rewards = questData and ObjectiveTrackerController.questRewards(questData.questID)
