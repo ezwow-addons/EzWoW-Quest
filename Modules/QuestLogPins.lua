@@ -2429,8 +2429,8 @@ local function logEntries()
 end
 
 local function headerCall(expand, index)
-    local fn = expand and ((C_QuestLog and C_QuestLog.ExpandQuestHeader) or _G.ExpandQuestHeader)
-        or ((C_QuestLog and C_QuestLog.CollapseQuestHeader) or _G.CollapseQuestHeader)
+    local method = expand and "ExpandQuestHeader" or "CollapseQuestHeader"
+    local fn = (C_QuestLog and C_QuestLog[method]) or _G[method]
     if type(fn) ~= "function" then return false end
     return pcall(fn, index)
 end
@@ -2443,13 +2443,20 @@ local function anyCollapsed()
 end
 
 local function setAllHeaders(expand)
-    -- the list changes after every header, so it is read again each time
-    for _ = 1, 60 do
-        local target
-        for _, e in ipairs(logEntries()) do
-            if e.info.isHeader and (e.info.isCollapsed and true or false) == expand then target = e.index; break end
+    local rows = logEntries()
+    while #rows > 0 do
+        local changed = false
+        -- Changing a header only shifts entries below it.
+        for i = #rows, 1, -1 do
+            local e = rows[i]
+            if e.info.isHeader and (e.info.isCollapsed == true) == expand then
+                if headerCall(expand, e.index) then changed = true end
+            end
         end
-        if not target or not headerCall(expand, target) then break end
+        if not (expand and changed) then return end
+        local expanded = logEntries()
+        if #expanded <= #rows then return end
+        rows = expanded -- newly exposed headers can themselves be collapsed
     end
 end
 

@@ -58,6 +58,7 @@ local function button(parent, width, height, onClick)
     local control = CreateFrame("Button", nil, parent, "BackdropTemplate")
     control:SetSize(width, height)
     UI:ApplySurface(control, buttonColor, border)
+    if ns.Skin then ns.Skin.Button(control) end
     control.label = UI:CreateLabel(control, "GameFontHighlight", "CENTER", control, "CENTER", 0, 0, white)
     setSize(control.label, 13)
     local highlight = fill(control, "HIGHLIGHT", { .97, .83, .59, .08 })
@@ -70,6 +71,7 @@ local function buttonState(control, title, active, disabled)
     control.label:SetText(title)
     control:SetEnabled(not disabled)
     UI:ApplySurface(control, active and chosenColor or buttonColor, active and gold or border)
+    if ns.Skin then ns.Skin.Select(control, active) end
     colorText(control.label, disabled and muted or (active and gold or white))
 end
 
@@ -141,6 +143,7 @@ end
 local function makeCard(parent)
     local card = button(parent, LIST_WIDTH - 1, 48, function(self) choose(self.key, self.questID) end)
     UI:ApplySurface(card, cardColor, border)
+    if ns.Skin then ns.Skin.Card(card) end
     card.edge = fill(card, "ARTWORK", gold)
     card.edge:SetPoint("TOPLEFT", 1, -1)
     card.edge:SetPoint("BOTTOMLEFT", 1, 1)
@@ -288,6 +291,7 @@ end
 local function guideCard(parent, tint, background)
     local card = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     UI:ApplySurface(card, background or cardColor, border)
+    if ns.Skin then ns.Skin.Card(card) end
     local edge = fill(card, "ARTWORK", tint)
     edge:SetPoint("TOPLEFT", 1, -1)
     edge:SetPoint("BOTTOMLEFT", 1, 1)
@@ -309,6 +313,7 @@ local function makeCheckRow(parent)
     local row = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     row:SetWidth(GUIDE_SIDE - 26)
     UI:ApplySurface(row, { .053, .084, .128, 1 }, border)
+    if ns.Skin then ns.Skin.Card(row) end
     row.title = guideText(row, 9, -6, white, 13)
     row.title:SetWidth(GUIDE_SIDE - 148)
     row.hint = guideText(row, 10, 0, muted, 11)
@@ -901,10 +906,8 @@ local function createPanel()
     frame:SetMovable(true)
     frame:EnableMouse(true)
     UI:ApplySurface(frame, surface, border)
-    local viewportWidth, viewportHeight = UIParent:GetSize()
-    if viewportWidth > 0 and viewportHeight > 0 then
-        frame:SetScale(math.min(1, viewportWidth / (WIDTH + 22), viewportHeight / (HEIGHT + 22)))
-    end
+    if ns.Skin then ns.Skin.Window(frame) end
+    ns.GamePad.KeepOnScreen(frame)
 
     local header = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     header:SetPoint("TOPLEFT", 1, -1)
@@ -919,6 +922,7 @@ local function createPanel()
     accent:SetPoint("TOPLEFT")
     accent:SetPoint("TOPRIGHT")
     accent:SetHeight(3)
+    if ns.Skin then ns.Skin.Header(header, accent) end
     setIcon(makeIcon(header, 34, 21, -11), "INV_Misc_Book_11")
     frame.title = label(header, "GameFontNormalLarge", 69, -12, gold, 23)
     local close = CreateFrame("Button", nil, header, "UIPanelCloseButton")
@@ -935,6 +939,7 @@ local function createPanel()
     rail:SetPoint("BOTTOMLEFT", 18, 16)
     rail:SetWidth(185)
     UI:ApplySurface(rail, cardColor, border)
+    if ns.Skin then ns.Skin.Card(rail) end
     frame.navTitle = label(rail, "GameFontNormal", 13, -12, gold, 14)
     for index, entry in ipairs(filters) do
         local key = entry[1]
@@ -965,6 +970,7 @@ local function createPanel()
     search:SetAutoFocus(false)
     search:SetMaxLetters(64)
     UI:ApplySurface(search, buttonColor, border)
+    if ns.Skin then ns.Skin.Input(search) end
     frame.searchHint = label(search, "GameFontHighlight", 12, -7, muted, 12)
     frame.searchClear = button(home, 66, 29, function() search:SetText(""); search:ClearFocus() end)
     frame.searchClear:SetPoint("LEFT", search, "RIGHT", 6, 0)
@@ -1033,6 +1039,7 @@ local function createPanel()
     overview:SetHeight(81)
     frame.overview = overview
     UI:ApplySurface(overview, cardColor, border)
+    if ns.Skin then ns.Skin.Card(overview) end
     frame.detailIcon = makeIcon(overview, 32, 13, -9)
     frame.detailTitle = label(overview, "GameFontNormalLarge", 57, -9, white, 18)
     frame.detailTitle:SetWidth(WIDTH - 348)
@@ -1058,6 +1065,7 @@ local function createPanel()
     resetBar:SetPoint("BOTTOMRIGHT", -13, 12)
     resetBar:SetHeight(21)
     UI:ApplySurface(resetBar, chosenColor, { .42, .33, .22 })
+    if ns.Skin then ns.Skin.Input(resetBar) end
     resetBar.when = UI:CreateLabel(resetBar, "GameFontHighlight", "LEFT", resetBar, "LEFT", 10, 0, gold)
     resetBar.remaining = UI:CreateLabel(resetBar, "GameFontHighlightSmall", "RIGHT", resetBar, "RIGHT", -10, 0, white)
     setSize(resetBar.when, 12)

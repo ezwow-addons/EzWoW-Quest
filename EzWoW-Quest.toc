@@ -29,6 +29,7 @@
 ## OptionalDeps: EzWoW-MapFinder, EzWoW-FrameMover, EzWoW-Data, EzWoW-ProfessionRecipes
 
 Libs\EzWoWGamePad\GamePad.lua
+Libs\EzWoWSkin\Skin.lua
 Libs\EzWoWShare\Share.lua
 Libs\EzWoWWaypointArrow\WaypointArrow.lua
 Core\Locales.lua

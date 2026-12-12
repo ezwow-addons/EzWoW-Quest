@@ -51,6 +51,7 @@ function SettingsDialog.buildFlatButton(parent, width, height, text, onClick)
     local actionBtn = CreateFrame("Button", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     actionBtn:SetSize(width, height)
     SettingsDialog.commitFlatBackdrop(actionBtn, STYLE.bgSub, STYLE.border)
+    if ns.Skin then ns.Skin.Button(actionBtn, text == "X" and "red") end
 
     local label = actionBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     label:SetPoint("CENTER", 0, 0)
@@ -93,6 +94,7 @@ function SettingsDialog.buildSectionHeader(parent, yOffset)
     titleStr:SetPoint("LEFT", bar, "RIGHT", 7, 0)
     titleStr:SetTextColor(unpack(STYLE.accent))
     holder.title = titleStr
+    if ns.Skin then ns.Skin.Section(titleStr) end
 
     local line = holder:CreateTexture(nil, "ARTWORK")
     line:SetHeight(1)
@@ -113,6 +115,7 @@ function SettingsDialog.buildFlatCheckbox(parent, x, y, onToggle, width)
     box:SetSize(18, 18)
     box:SetPoint("LEFT", rowWidget, "LEFT", 0, 0)
     SettingsDialog.commitFlatBackdrop(box, STYLE.bgSub, STYLE.border)
+    if ns.Skin then ns.Skin.Input(box) end
 
     local fill = box:CreateTexture(nil, "ARTWORK")
     fill:SetSize(10, 10)
@@ -274,6 +277,7 @@ function ns:CreateSettingsWindow()
     windowFrame:SetScript("OnDragStart", windowFrame.StartMoving)
     windowFrame:SetScript("OnDragStop", windowFrame.StopMovingOrSizing)
     SettingsDialog.commitFlatBackdrop(windowFrame, STYLE.bgMain, STYLE.border)
+    if ns.Skin then ns.Skin.Window(windowFrame) end
     windowFrame:Hide()
 
     if type(UISpecialFrames) == "table" then
@@ -328,6 +332,7 @@ function ns:CreateSettingsWindow()
     accentLine:SetPoint("BOTTOMLEFT", headerRegion, "BOTTOMLEFT", 0, 0)
     accentLine:SetPoint("BOTTOMRIGHT", headerRegion, "BOTTOMRIGHT", 0, 0)
     SettingsDialog.assignSolidColor(accentLine, unpack(STYLE.accent))
+    if ns.Skin then ns.Skin.Header(headerRegion, accentLine) end
 
     local langLabel = windowFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     langLabel:SetPoint("TOPLEFT", windowFrame, "TOPLEFT", 20, -70)
@@ -460,6 +465,7 @@ function ns:CreateSettingsWindow()
     footerRegion:SetPoint("BOTTOMRIGHT", windowFrame, "BOTTOMRIGHT", -1, 1)
     footerRegion:SetHeight(40)
     SettingsDialog.commitFlatBackdrop(footerRegion, STYLE.bgSub, STYLE.border)
+    if ns.Skin then ns.Skin.Card(footerRegion) end
 
     windowFrame.btnDefaults = SettingsDialog.buildFlatButton(footerRegion, 136, 24, "", function()
         ns:ResetToDefaults()
